@@ -1,0 +1,12 @@
+# Runtime state and logs (never committed)
+*.log
+*.log.*
+state.json
+release.request
+test-result.log
+
+# OS / editor noise
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/
