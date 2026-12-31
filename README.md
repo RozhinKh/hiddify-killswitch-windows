@@ -1,7 +1,5 @@
 # Hiddify Kill Switch for Windows
 
-[![CI](https://github.com/RozhinKh/hiddify-killswitch-windows/actions/workflows/ci.yml/badge.svg)](https://github.com/RozhinKh/hiddify-killswitch-windows/actions/workflows/ci.yml)
-
 > **Status: stopgap, kept as a reference.** Hiddify 6.x (after 6.0.0) now ships
 > its own kill switch with a WFP firewall rule on Windows; this tool covers
 > Hiddify 4.x/5.x and 6.0.0, or setups that prefer plain Windows Firewall rules.
@@ -310,6 +308,7 @@ every `.exe` in the install directory.
 |---|---|
 | `HiddifyKillSwitch.ps1` | The tool |
 | `Test-KillSwitch.ps1` | Self-running test harness (non-admin) |
+| `PSScriptAnalyzerSettings.psd1` | Lint settings (`Invoke-ScriptAnalyzer`) |
 | `Release.cmd` | Immediate release, no admin prompt |
 | `C:\ProgramData\HiddifyKillSwitch\state.json` | Armed state, disabled rule names, original defaults |
 | `C:\ProgramData\HiddifyKillSwitch\killswitch.log` | Transition log (rotated at 2 MB) |
@@ -353,6 +352,17 @@ Pass a URL that is reachable on your normal connection **without** the VPN.
 `000` means the probe is blocked; anything else means it is online. A URL that
 is blocked by your network even without the VPN makes the online/blocked
 result meaningless.
+
+## Lint (optional)
+
+```powershell
+Invoke-ScriptAnalyzer -Path . -Recurse -Settings .\PSScriptAnalyzerSettings.psd1
+```
+
+The settings file excludes only the rules that do not apply to this tool
+(console output, best-effort empty catch blocks, parameters used inside
+functions, internal helpers). With them, the script has **0 findings**.
+Requires the `PSScriptAnalyzer` module (`Install-Module PSScriptAnalyzer`).
 
 ## License
 
