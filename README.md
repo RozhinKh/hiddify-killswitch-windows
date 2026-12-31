@@ -1,16 +1,31 @@
 # Hiddify Kill Switch for Windows
 
+[![CI](https://github.com/RozhinKh/hiddify-killswitch-windows/actions/workflows/ci.yml/badge.svg)](https://github.com/RozhinKh/hiddify-killswitch-windows/actions/workflows/ci.yml)
+
+> **Status: stopgap, kept as a reference.** Hiddify 6.x (after 6.0.0) now ships
+> its own kill switch with a WFP firewall rule on Windows; this tool covers
+> Hiddify 4.x/5.x and 6.0.0, or setups that prefer plain Windows Firewall rules.
+
+**Problem:** Hiddify had no working kill switch on Windows — 4.x/5.x had none,
+and 6.0.0's Windows firewall rule never installed
+([hiddify-app#2842](https://github.com/hiddify/hiddify-app/issues/2842)), so a
+dropped tunnel could silently fall back to the real connection. **Approach:** a
+single PowerShell watcher that arms on connect — allow only the tunnel,
+Hiddify's executables, DHCP and the LAN; set the default outbound action to
+`Block`; disable every other outbound allow rule; stay blocked when the tunnel
+disappears on its own and release only after Hiddify's core stops.
+**Result:** verified with live probes — the block held at +3/+10/+20 s, a
+deliberate disconnect released itself after 10 s, and a reconnect re-armed with
+no gap (see [Results](#results)).
+
 A small, auditable, **fail-closed** kill switch for [Hiddify](https://hiddify.com)
 on Windows. It arms itself when Hiddify connects, keeps every other connection
 blocked if the tunnel dies unexpectedly, and releases automatically when you
 turn Hiddify off yourself.
 
-It exists because Hiddify has no working kill switch on Windows:
-
-- **4.x** has none.
-- **6.0.0** ships one, but its Windows firewall rule never gets installed
-  ([hiddify-app#2842](https://github.com/hiddify/hiddify-app/issues/2842)).
-  The fix is in the core but had not shipped when this tool was written.
+It exists because Hiddify has no working kill switch on Windows in the
+versions above: **4.x** has none, and **6.0.0** ships one whose Windows
+firewall rule never gets installed. The fix is in the 6.x core.
 
 The tool uses **Windows Firewall**, not a driver. Every rule it creates is
 visible in `wf.msc` and can be removed by hand.
@@ -150,6 +165,47 @@ Hiddify reconnects.
 
 If step 3 returns `301`, the block is not working: run `Reset` and check for
 third-party firewall software.
+
+## Results
+
+Measured on Windows 11 with Hiddify 4.1.1 using `Test-KillSwitch.ps1`. The
+probe is a URL reachable on the normal connection without the VPN
+(`000` = blocked, `200`/`301` = online).
+
+**Deliberate disconnect** — you clicked Disconnect, Hiddify's core stops:
+
+```
+t+3s   armed=True  core=False  default=Block  probe=000/000
+t+10s  armed=True  core=False  default=Block  probe=000/000
+t+20s  armed=True  core=False  default=Block  probe=000/000
+t+35s  armed=False                             -> released by itself
+
+watcher: Hiddify core stopped for 10s: treating it as your disconnect
+watcher: Re-enabling 125 firewall rule(s)...
+watcher: DISARMED - normal connection restored
+```
+
+**Momentary drop while the core kept running** — the unexpected case:
+
+```
+t+3s   armed=True  core=True   probe=000/000
+t+10s  RECONNECTED; armed=True  probe=200/301   (no release, no gap)
+```
+
+**Other checks**
+
+| Test | Result |
+|---|---|
+| Traffic through the tunnel, armed | `301` |
+| Direct connection forced via the Wi-Fi adapter, armed | blocked (curl exit 7) |
+| Rule added by Windows while armed | swept and disabled within 30 s |
+| Default outbound action on release | restored before the rule sweep starts |
+| Rule sweep on release | ~15 s for the 125 rules, batched |
+| Reconnect after release | `ARMED` again automatically |
+
+The probe URL is configurable: `Test-KillSwitch.ps1 -ProbeUrl https://…`.
+Pick a site that is reachable on your normal connection without the VPN,
+otherwise the blocked/online comparison is meaningless.
 
 ## Recovery
 

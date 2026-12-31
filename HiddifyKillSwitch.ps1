@@ -399,8 +399,8 @@ function Invoke-Arm {
     }
 
     $defaults = @{}
-    foreach ($profile in (Get-NetFirewallProfile)) {
-        $defaults[$profile.Name] = [string]$profile.DefaultOutboundAction
+    foreach ($fwProfile in (Get-NetFirewallProfile)) {
+        $defaults[$fwProfile.Name] = [string]$fwProfile.DefaultOutboundAction
     }
 
     $state = [ordered]@{
